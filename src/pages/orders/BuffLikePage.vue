@@ -45,6 +45,8 @@
         <div class="font-semibold">{{ job.order_code }} — {{ job.target_name }}</div>
         <div>{{ labels[job.state] || job.state }} · {{ job.done }} / {{ job.requested }} like</div>
         <progress :value="job.done" :max="job.requested" class="w-full"></progress>
+        <p v-if="job.recovery_reason === 'engine_order_missing'" class="text-rose-700">Engine mất lịch sử đơn. Đang chờ xác nhận số like đã chạy để gửi bù phần còn thiếu.</p>
+        <button v-if="auth.isAdmin && job.state === 'needs_review' && job.status === 'processing'" type="button" :disabled="recovering" @click="recoverJob(job)" class="text-orange-700 border rounded-lg px-3 py-2 disabled:opacity-50">Xác nhận tiến độ &amp; chạy bù</button>
       </div>
     </div>
   </div>
@@ -75,7 +77,24 @@ const busy = ref(false)
 const message = ref('')
 const messageIsError = ref(false)
 const jobsError = ref('')
-const jobs = ref<Array<{order_id: string; order_code: string; target_name: string; requested: number; done: number; state: string}>>([])
+type BuffJob = {order_id: string; order_code: string; target_name: string; requested: number; done: number; state: string; status: string; generation: number; recovery_reason?: string}
+const jobs = ref<BuffJob[]>([])
+const recovering = ref(false)
+async function recoverJob(job: BuffJob) {
+  const value = window.prompt(`Đơn ${job.order_code}: web ghi nhận ${job.done}/${job.requested} like. Nhập số like THỰC TẾ đã chạy (có thể cao hơn web trước khi engine lỗi).`, String(job.done))
+  if (value === null) return
+  const confirmedDone = Number(value)
+  if (!value.trim() || !Number.isInteger(confirmedDone) || confirmedDone < job.done || confirmedDone > job.requested) {
+    jobsError.value = `Số like phải là số nguyên từ ${job.done} đến ${job.requested}.`; return
+  }
+  if (!window.confirm(`Bạn xác nhận đơn cũ đã DỪNG và không còn chạy trên bất kỳ engine nào?\nSẽ gửi bù ${job.requested - confirmedDone} like trên PC đang sở hữu đơn.\nKhông xác nhận nếu chưa chắc số đã chạy, vì có thể buff dư.`)) return
+  recovering.value = true
+  try {
+    await apiClient.post(`/admin/buff-like/${job.order_id}/recover`, {generation: job.generation, confirmedDone, oldEngineStopped: true, reason: 'Admin xác nhận engine cũ đã dừng và số like thực tế để chạy bù'})
+    await loadJobs()
+  } catch (err: any) { jobsError.value = err.response?.data?.error?.message || 'Chưa xác nhận khôi phục; hãy làm mới danh sách trước khi thử lại.' }
+  finally { recovering.value = false }
+}
 const labels: Record<string, string> = {queued: 'Chờ PC nhận', claimed: 'PC đã nhận', running: 'Đang chạy', completed: 'Hoàn thành', needs_review: 'Cần kiểm tra engine'}
 let timer: ReturnType<typeof setInterval> | undefined
 let pending: { key: string; body: string } | null = null
