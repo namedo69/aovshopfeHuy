@@ -47,6 +47,7 @@
         <progress :value="job.done" :max="job.requested" class="w-full"></progress>
         <p v-if="job.recovery_reason === 'engine_order_missing'" class="text-rose-700">Engine mất lịch sử đơn. Đang chờ xác nhận số like đã chạy để gửi bù phần còn thiếu.</p>
         <button v-if="auth.isAdmin && job.state === 'needs_review' && job.status === 'processing'" type="button" :disabled="recovering" @click="recoverJob(job)" class="text-orange-700 border rounded-lg px-3 py-2 disabled:opacity-50">Xác nhận tiến độ &amp; chạy bù</button>
+        <button v-if="auth.isAdmin && job.can_delete" type="button" :disabled="deleting || recovering" @click="deleteJob(job)" class="text-rose-700 border border-rose-200 rounded-lg px-3 py-2 disabled:opacity-50">Xóa đơn</button>
       </div>
     </div>
   </div>
@@ -77,8 +78,19 @@ const busy = ref(false)
 const message = ref('')
 const messageIsError = ref(false)
 const jobsError = ref('')
-type BuffJob = {order_id: string; order_code: string; target_name: string; requested: number; done: number; state: string; status: string; generation: number; recovery_reason?: string}
+type BuffJob = {order_id: string; order_code: string; target_name: string; requested: number; done: number; state: string; status: string; generation: number; recovery_reason?: string; can_delete?: boolean}
 const jobs = ref<BuffJob[]>([])
+const deleting = ref(false)
+async function deleteJob(job: BuffJob) {
+  if (deleting.value || !job.can_delete) return
+  if (!window.confirm(`Xóa đơn Buff Like ${job.order_code} — ${job.target_name}?\nĐơn sẽ bị gỡ khỏi danh sách và không chạy tiếp. Không tự hoàn tiền, không thay đổi số dư; lịch sử giao dịch vẫn giữ nguyên.`)) return
+  deleting.value = true
+  try {
+    await apiClient.delete(`/admin/buff-like/${job.order_id}`)
+    await loadJobs()
+  } catch (err: any) { jobsError.value = err.response?.data?.error?.message || 'Không thể xóa đơn. Hãy làm mới danh sách và kiểm tra trạng thái engine.' }
+  finally { deleting.value = false }
+}
 const recovering = ref(false)
 async function recoverJob(job: BuffJob) {
   const value = window.prompt(`Đơn ${job.order_code}: web ghi nhận ${job.done}/${job.requested} like. Nhập số like THỰC TẾ đã chạy (có thể cao hơn web trước khi engine lỗi).`, String(job.done))

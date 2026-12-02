@@ -374,6 +374,7 @@
               >
                 Lỗi & Hoàn Tiền
               </button>
+              <button v-if="order.canDeleteBuffLike" @click="deleteBuffLikeOrder(order)" :disabled="isSubmitting" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 transition cursor-pointer disabled:opacity-50">Xóa đơn</button>
             </td>
           </tr>
         </tbody>
@@ -610,6 +611,20 @@ const toggleSelectAll = (e: Event) => {
 
 const clearSelection = () => {
   selectedOrderIds.value = []
+}
+
+const deleteBuffLikeOrder = async (order: Order) => {
+  if (isSubmitting.value || !order.canDeleteBuffLike) return
+  if (!window.confirm(`Xóa đơn Buff Like ${order.orderCode}?\nĐơn sẽ bị gỡ khỏi danh sách và không chạy tiếp. Không tự hoàn tiền, không thay đổi số dư; lịch sử giao dịch vẫn giữ nguyên.`)) return
+  isSubmitting.value = true
+  try {
+    await adminService.deleteBuffLikeOrder(order.id)
+    selectedOrderIds.value = selectedOrderIds.value.filter(id => id !== order.id)
+    await loadOrders()
+    if (!ordersList.value.length && currentPage.value > 1) currentPage.value--
+    showAlert(`Đã xóa đơn ${order.orderCode}. Số dư ví không thay đổi.`)
+  } catch (err: any) { showAlert(err.response?.data?.error?.message || 'Không thể xóa đơn. Hãy làm mới và kiểm tra trạng thái engine.', 'error') }
+  finally { isSubmitting.value = false }
 }
 
 const getEventCode = (order: Order): string => {

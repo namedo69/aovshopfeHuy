@@ -135,6 +135,7 @@ export type OrderStatus =
   | 'cancelled'
 
 export interface Order {
+  canDeleteBuffLike?: boolean
   id: string
   orderCode: string
   user?: { id?: string; email?: string; name?: string } | null

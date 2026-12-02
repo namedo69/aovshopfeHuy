@@ -45,6 +45,9 @@ export interface AdminUserListItem {
 }
 
 export const adminService = {
+  async deleteBuffLikeOrder(id: string): Promise<void> {
+    await apiClient.delete(`/admin/buff-like/${id}`)
+  },
   // Quản lý người dùng
   async getUsers(): Promise<AdminUserListItem[]> {
     const res = await apiClient.get<any>('/admin/users')
