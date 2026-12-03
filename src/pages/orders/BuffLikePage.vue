@@ -1,7 +1,7 @@
 <template>
   <div class="max-w-4xl mx-auto p-4 sm:p-8 space-y-6">
-    <h1 class="text-2xl font-bold">Buff Like — chaysk.com</h1>
-    <p class="text-sm text-stone-600">Nhập đúng tên nhân vật. Đơn được xếp hàng và tự chuyển về PC khi máy nhận đơn hoạt động.</p>
+    <h1 class="text-2xl font-bold">Buff Like Trang Cá Nhân — chaysk.com</h1>
+    <p class="text-sm text-stone-600">Nhập đúng tên nhân vật. Không cần chia sẻ bài hay có bài đăng Khoảnh Khắc. Đơn tự chuyển về PC; nếu engine không chạy được, lý do sẽ hiển thị bên dưới.</p>
     <form @submit.prevent="submit" class="bg-white border rounded-2xl p-5 space-y-4">
       <label class="block text-sm">Gói dịch vụ
         <select v-model="productId" required class="block w-full border rounded-lg p-2 mt-1" :disabled="busy">
@@ -30,8 +30,8 @@
         <p v-if="auth.isAdmin" class="text-xs text-stone-600">Đơn admin miễn phí, không trừ tiền ví.</p>
         <p v-else class="text-xs text-stone-600">Dự kiến theo giá gói và chiết khấu cấp bậc. Nếu tài khoản có giá riêng cho sản phẩm, backend áp dụng giá riêng khi tạo đơn.</p>
       </div>
-      <button :disabled="busy || !selected" class="bg-orange-600 text-white rounded-lg px-5 py-2 disabled:opacity-50">{{ busy ? 'Đang quét bài và kiểm tra đơn...' : 'Đặt đơn buff like' }}</button>
-      <p v-if="busy" role="status" class="text-sm text-orange-700">Đang tìm nhân vật và kiểm tra bài đăng. Vui lòng chờ kết quả.</p>
+      <button :disabled="busy || !selected" class="bg-orange-600 text-white rounded-lg px-5 py-2 disabled:opacity-50">{{ busy ? 'Đang kiểm tra và tạo đơn...' : 'Đặt đơn buff like' }}</button>
+      <p v-if="busy" role="status" class="text-sm text-orange-700">Đang kiểm tra gói dịch vụ và đơn đang có của nhân vật. Không yêu cầu bài chia sẻ.</p>
       <div v-if="message" :role="messageIsError ? 'alert' : 'status'" class="rounded-xl border p-4 text-sm" :class="messageIsError ? 'border-rose-300 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'">
         <p class="font-bold mb-1">{{ messageIsError ? 'Không thể đặt đơn' : 'Đặt đơn thành công' }}</p>
         <p>{{ message }}</p>
@@ -43,8 +43,12 @@
       <p v-if="!jobs.length" class="text-sm text-stone-500">Chưa có đơn.</p>
       <div v-for="job in jobs" :key="job.order_id" class="border-t pt-3 text-sm space-y-1">
         <div class="font-semibold">{{ job.order_code }} — {{ job.target_name }}</div>
-        <div>{{ labels[job.state] || job.state }} · {{ job.done }} / {{ job.requested }} like</div>
+        <div>{{ orderLabels[job.status] || labels[job.state] || job.state }} · {{ job.done }} / {{ job.requested }} like</div>
         <progress :value="job.done" :max="job.requested" class="w-full"></progress>
+        <div v-if="job.engine_message" class="rounded-lg border p-3 whitespace-pre-wrap break-words" :class="job.state === 'needs_review' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-stone-200 bg-stone-50 text-stone-700'">
+          <strong>{{ job.state === 'needs_review' ? 'Engine không thể hoàn tất đơn' : 'Phản hồi engine' }}{{ job.engine_status ? ` (${job.engine_status})` : '' }}:</strong> {{ job.engine_message }}
+          <p v-if="job.state === 'needs_review' && !orderLabels[job.status]" class="text-xs mt-1">Đơn đang chờ kiểm tra. Không tự hoàn tiền hoặc gửi lại đơn khi chưa rõ kết quả.</p>
+        </div>
         <p v-if="job.recovery_reason === 'engine_order_missing'" class="text-rose-700">Engine mất lịch sử đơn. Đang chờ xác nhận số like đã chạy để gửi bù phần còn thiếu.</p>
         <button v-if="auth.isAdmin && job.state === 'needs_review' && job.status === 'processing'" type="button" :disabled="recovering" @click="recoverJob(job)" class="text-orange-700 border rounded-lg px-3 py-2 disabled:opacity-50">Xác nhận tiến độ &amp; chạy bù</button>
         <button v-if="auth.isAdmin && job.can_delete" type="button" :disabled="deleting || recovering" @click="deleteJob(job)" class="text-rose-700 border border-rose-200 rounded-lg px-3 py-2 disabled:opacity-50">Xóa đơn</button>
@@ -78,7 +82,7 @@ const busy = ref(false)
 const message = ref('')
 const messageIsError = ref(false)
 const jobsError = ref('')
-type BuffJob = {order_id: string; order_code: string; target_name: string; requested: number; done: number; state: string; status: string; generation: number; recovery_reason?: string; can_delete?: boolean}
+type BuffJob = {order_id: string; order_code: string; target_name: string; requested: number; done: number; state: string; status: string; generation: number; recovery_reason?: string; can_delete?: boolean; engine_status?: string; engine_message?: string}
 const jobs = ref<BuffJob[]>([])
 const deleting = ref(false)
 async function deleteJob(job: BuffJob) {
@@ -108,6 +112,7 @@ async function recoverJob(job: BuffJob) {
   finally { recovering.value = false }
 }
 const labels: Record<string, string> = {queued: 'Chờ PC nhận', claimed: 'PC đã nhận', running: 'Đang chạy', completed: 'Hoàn thành', needs_review: 'Cần kiểm tra engine'}
+const orderLabels: Record<string, string> = {completed: 'Hoàn thành', refunded: 'Đã hoàn tiền', cancelled: 'Đã hủy', failed: 'Lỗi / thất bại'}
 let timer: ReturnType<typeof setInterval> | undefined
 let pending: { key: string; body: string } | null = null
 async function loadJobs() {

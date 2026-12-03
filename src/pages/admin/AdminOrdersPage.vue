@@ -299,6 +299,7 @@
             </td>
             <td class="py-4 px-4 text-xs font-semibold text-slate-800">
               {{ order.items[0]?.productName || 'Gói Dịch Vụ' }}
+              <p v-if="order.buffLikeFeedback?.engine_message" class="mt-2 text-xs font-normal whitespace-pre-wrap break-words max-w-xs" :class="order.buffLikeFeedback.state === 'needs_review' ? 'text-rose-700' : 'text-slate-500'">Engine {{ order.buffLikeFeedback.engine_status }}: {{ order.buffLikeFeedback.engine_message }}</p>
             </td>
             <td class="py-4 px-4">
               <div v-if="getEventCode(order)" class="flex items-center gap-1.5">

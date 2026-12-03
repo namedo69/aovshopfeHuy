@@ -136,6 +136,7 @@ export type OrderStatus =
 
 export interface Order {
   canDeleteBuffLike?: boolean
+  buffLikeFeedback?: { state: string; done: number; requested: number; engine_status?: string; engine_message?: string }
   id: string
   orderCode: string
   user?: { id?: string; email?: string; name?: string } | null
