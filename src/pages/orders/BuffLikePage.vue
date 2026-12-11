@@ -1,7 +1,7 @@
 <template>
   <div class="max-w-4xl mx-auto p-4 sm:p-8 space-y-6">
     <h1 class="text-2xl font-bold">Buff Like Trang Cá Nhân — chaysk.com</h1>
-    <p class="text-sm text-stone-600">Nhập đúng tên nhân vật. Không cần chia sẻ bài hay có bài đăng Khoảnh Khắc. Đơn tự chuyển về PC; nếu engine không chạy được, lý do sẽ hiển thị bên dưới.</p>
+    <p class="text-sm text-stone-600">Nhập đúng UID và tên nhân vật. Không cần chia sẻ bài hay có bài đăng Khoảnh Khắc. Đơn tự chuyển về PC; nếu engine không chạy được, lý do sẽ hiển thị bên dưới.</p>
     <form @submit.prevent="submit" class="bg-white border rounded-2xl p-5 space-y-4">
       <label class="block text-sm">Gói dịch vụ
         <select v-model="productId" required class="block w-full border rounded-lg p-2 mt-1" :disabled="busy">
@@ -10,6 +10,9 @@
         </select>
       </label>
       <p v-if="!products.length" class="text-amber-700 text-sm">Chưa có gói buff like. Admin cần tạo sản phẩm loại Buff Like (PC).</p>
+      <label class="block text-sm">UID
+        <input v-model.trim="uid" type="text" inputmode="numeric" pattern="[0-9]+" required :disabled="busy" placeholder="Nhập UID nhân vật" title="UID chỉ gồm các chữ số" class="block w-full border rounded-lg p-2 mt-1" />
+      </label>
       <label class="block text-sm">Tên nhân vật
         <input v-model="targetName" required maxlength="100" :disabled="busy" class="block w-full border rounded-lg p-2 mt-1" />
       </label>
@@ -67,6 +70,7 @@ import type { Product } from '@/types'
 const auth = useAuthStore()
 const products = ref<Product[]>([])
 const productId = ref('')
+const uid = ref('')
 const targetName = ref('')
 const customerNote = ref('')
 const quantity = ref(1)
@@ -123,7 +127,7 @@ async function loadJobs() {
 }
 async function submit() {
   if (busy.value) return
-  const body = JSON.stringify({items: [{productId: productId.value, quantity: quantity.value, customerInput: {targetName: targetName.value.trim()}}], customerNote: customerNote.value.trim() || undefined})
+  const body = JSON.stringify({items: [{productId: productId.value, quantity: quantity.value, customerInput: {uid: uid.value.trim(), targetName: targetName.value.trim()}}], customerNote: customerNote.value.trim() || undefined})
   if (pending && pending.body !== body) {
     messageIsError.value = true
     message.value = 'Yêu cầu trước chưa rõ kết quả. Giữ nguyên thông tin và thử lại để lấy đúng đơn, hoặc kiểm tra lịch sử trước.'
